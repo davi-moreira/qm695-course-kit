@@ -273,9 +273,9 @@ def show_trace(run, width=300):
 # ----------------------------------------------------------------- the course data
 def load_caseys(path="caseys.db"):
     """Build a small database with the results that Casey's reported to the SEC. Two tables: results and fuel."""
+    if os.path.exists(path):                                                 # always start from an empty file, so every run is the same
+        os.remove(path)
     db = sqlite3.connect(path)
-    db.execute("DROP TABLE IF EXISTS results")
-    db.execute("DROP TABLE IF EXISTS fuel")
     db.execute("CREATE TABLE results (fiscal_year INTEGER, fiscal_quarter TEXT, category TEXT, revenue REAL, cost REAL)")
     db.execute("CREATE TABLE fuel (fiscal_year INTEGER, fiscal_quarter TEXT, gallons REAL)")
     rows = list(csv.DictReader(open(fetch("data/caseys/caseys_by_category.csv"), encoding="utf-8")))
