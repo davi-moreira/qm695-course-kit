@@ -72,7 +72,7 @@ def connect(choice="Purdue GenAI Studio"):
             raise RuntimeError(f"Colab did not find the key {service['secret']}. Click the key icon on the left, add it with "
                                "exactly this name, and turn on Notebook access. NB00 shows how.") from problem
     STATE.update(choice=choice, model=service["model"],
-                 client=openai.OpenAI(base_url=url, api_key=key.strip(), timeout=120, max_retries=0))
+                 client=openai.OpenAI(base_url=url, api_key=key.strip(), timeout=75, max_retries=0))
     print("Connected to", STATE["model"])
 
 
@@ -126,8 +126,10 @@ def ask_model(messages, tools=None):
         return options[turn % len(options)]
 
     import openai
-    problem = "empty reply"
+    problem, slow = "empty reply", 0
     for wait in [0, 5, 15, 45]:
+        if wait > 5:
+            print(f"        (the free service is busy; trying again in {wait} seconds)")
         time.sleep(wait)
         STATE["waited"] += wait
         _keep_pace()
@@ -142,13 +144,18 @@ def ask_model(messages, tools=None):
                 if STATE["record"] is not None:
                     STATE["record"].setdefault(code, []).append(result)
                 return result
+        except openai.APITimeoutError:                                       # no answer at all: do not make the class wait
+            problem, slow = "no answer after 75 seconds", slow + 1
+            if slow == 2:
+                break
+            print("        (no answer from the free service yet; trying one more time)")
         except (openai.RateLimitError, openai.InternalServerError, openai.APIConnectionError) as error:
             problem = str(error)[:300]
         except openai.BadRequestError as error:                              # GenAI Studio reports its rate limit as error 400
             if "rate limit" not in str(error).lower():
                 raise
             problem = str(error)[:300]
-    raise RuntimeError("The free service is busy. Wait one minute and run the cell again, or choose the other model. "
+    raise RuntimeError("The free service is busy. Wait one minute and run the cell again, or choose the other model in the setup cell. "
                        "Last message: " + problem)
 
 
