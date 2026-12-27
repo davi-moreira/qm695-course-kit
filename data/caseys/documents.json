@@ -1,0 +1,35 @@
+{
+ "reports": [
+  "2025-04-30_10-K.txt",
+  "2025-10-31_10-Q.txt",
+  "2026-01-31_10-Q.txt",
+  "2026-04-30_10-K.txt",
+  "2026-07-31_10-Q.txt",
+  "2026-10-31_10-Q.txt"
+ ],
+ "results_releases": [
+  "2021-06-08_results.txt",
+  "2021-09-07_results.txt",
+  "2021-12-07_results.txt",
+  "2022-03-08_results.txt",
+  "2022-06-07_results.txt",
+  "2022-09-07_results.txt",
+  "2022-12-06_results.txt",
+  "2023-03-07_results.txt",
+  "2023-06-06_results.txt",
+  "2023-09-11_results.txt",
+  "2023-12-11_results.txt",
+  "2024-03-11_results.txt",
+  "2024-06-11_results.txt",
+  "2024-09-04_results.txt",
+  "2024-12-09_results.txt",
+  "2025-03-11_results.txt",
+  "2025-06-09_results.txt",
+  "2025-09-08_results.txt",
+  "2025-12-09_results.txt",
+  "2026-03-09_results.txt",
+  "2026-06-09_results.txt",
+  "2026-09-08_results.txt",
+  "2026-12-08_results.txt"
+ ]
+}
