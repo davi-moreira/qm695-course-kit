@@ -492,8 +492,8 @@ def python_tool(description=None, **tables):
                 plt.show()
         except Exception as error:
             screen.write("ERROR: " + traceback.format_exc().strip().splitlines()[-1])
-            if isinstance(error, FileNotFoundError) and tables:              # some models look for a file that does not exist
-                screen.write("\nThere is no file to read. Already loaded and ready to use: " + ", ".join(tables) + ".")
+            if tables and (isinstance(error, (FileNotFoundError, NameError)) or "no such table" in str(error)):
+                screen.write("\nThere is no file or database to read. Already loaded and ready to use: " + ", ".join(tables) + ".")
         text = screen.getvalue().strip()
         if len(text) > 4000:
             text = text[:4000] + "\n(cut here: the output is too long. Print less.)"
