@@ -25,13 +25,13 @@ RANDOM_SEED = 695
 
 SERVICES = {
     "Purdue GenAI Studio": {"url": "https://genai.rcac.purdue.edu/api", "secret": "PURDUE_GENAI_KEY",
-                            "model": "gpt-oss:120b", "per_minute": 18},
+                            "model": "gpt-oss:120b", "backup": "gemma4:26b-a4b", "per_minute": 18},
     "Google Gemini": {"url": "https://generativelanguage.googleapis.com/v1beta/openai/", "secret": "GEMINI_API_KEY",
                       "model": "gemini-3.5-flash-lite", "per_minute": 14},
     "Saved runs (no key)": {"url": None, "secret": None, "model": "saved runs", "per_minute": 10_000},
 }
 STATE = {"client": None, "model": None, "choice": None, "per_minute": 18, "calls": [], "waited": 0.0,
-         "saved": None, "seen": {}, "record": None}
+         "backup": None, "saved": None, "seen": {}, "record": None}
 
 
 # ----------------------------------------------------------------- files that come with the course
@@ -51,7 +51,7 @@ def connect(choice="Purdue GenAI Studio"):
     if choice not in SERVICES:
         raise ValueError("Choose one of: " + ", ".join(SERVICES))
     service = SERVICES[choice]
-    STATE.update(choice=None, model=None, per_minute=service["per_minute"], client=None)
+    STATE.update(choice=None, model=None, backup=service.get("backup"), per_minute=service["per_minute"], client=None)
     if service["url"] is None:
         load_saved_runs()
         STATE.update(choice=choice, model=service["model"])
@@ -72,8 +72,27 @@ def connect(choice="Purdue GenAI Studio"):
             raise RuntimeError(f"Colab did not find the key {service['secret']}. Click the key icon on the left, add it with "
                                "exactly this name, and turn on Notebook access. NB00 shows how.") from problem
     STATE.update(choice=choice, model=service["model"],
-                 client=openai.OpenAI(base_url=url, api_key=key.strip(), timeout=75, max_retries=0))
+                 client=openai.OpenAI(base_url=url, api_key=key.strip(), timeout=45 if STATE["backup"] else 75, max_retries=0))
     print("Connected to", STATE["model"])
+
+
+def _reason(error):
+    """The words of the service about a problem. Some versions of the library keep them out of the error text."""
+    reply = getattr(error, "response", None)
+    try:
+        return f"{error} {reply.text if reply is not None else ''}"[:2000]
+    except Exception:
+        return str(error)
+
+
+def _use_backup():
+    """The main model of this service does not answer: move to its second model, once, and say so."""
+    if not STATE["backup"]:
+        return False
+    print(f"        ({STATE['model']} is not answering now. From here on, this notebook uses {STATE['backup']}, "
+          "another free model of the same service. Answers can differ a little.)")
+    STATE.update(model=STATE["backup"], backup=None, client=STATE["client"].with_options(timeout=75))
+    return True
 
 
 def _keep_pace():
@@ -145,19 +164,23 @@ def ask_model(messages, tools=None):
                     STATE["record"].setdefault(code, []).append(result)
                 return result
         except openai.APITimeoutError:                                       # no answer at all: do not make the class wait
-            problem, slow = "no answer after 75 seconds", slow + 1
+            if _use_backup():
+                continue
+            problem, slow = "no answer from the model", slow + 1
             if slow == 2:
                 break
             print("        (no answer from the free service yet; trying one more time)")
         except (openai.RateLimitError, openai.InternalServerError, openai.APIConnectionError) as error:
-            if "per day" in str(error).lower() or "perday" in str(error).lower():      # waiting does not help here
+            problem = _reason(error)[:300]
+            if "per day" in _reason(error).lower() or "perday" in _reason(error).lower():      # waiting does not help here
                 raise RuntimeError(f"You have used all free calls of {STATE['choice']} for today. Choose the other model in the "
                                    "setup cell and run it again, or continue tomorrow. Your work in this notebook is not lost.") from None
-            problem = str(error)[:300]
-        except openai.BadRequestError as error:                              # GenAI Studio reports its rate limit as error 400
-            if "rate limit" not in str(error).lower():
+        except (openai.BadRequestError, openai.NotFoundError) as error:      # GenAI Studio reports its rate limit as error 400
+            if "model not found" in _reason(error).lower() and _use_backup():
+                continue
+            if "rate limit" not in _reason(error).lower():
                 raise
-            problem = str(error)[:300]
+            problem = _reason(error)[:300]
     raise RuntimeError("The free service is busy. Wait one minute and run the cell again, or choose the other model in the setup cell. "
                        "Last message: " + problem)
 
