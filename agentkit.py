@@ -51,9 +51,10 @@ def connect(choice="Purdue GenAI Studio"):
     if choice not in SERVICES:
         raise ValueError("Choose one of: " + ", ".join(SERVICES))
     service = SERVICES[choice]
-    STATE.update(choice=choice, model=service["model"], per_minute=service["per_minute"], client=None)
+    STATE.update(choice=None, model=None, per_minute=service["per_minute"], client=None)
     if service["url"] is None:
         load_saved_runs()
+        STATE.update(choice=choice, model=service["model"])
         print("Connected to the saved runs. They replay the course examples only. "
               "To try your own text, choose a live model.")
         return
@@ -70,7 +71,8 @@ def connect(choice="Purdue GenAI Studio"):
         except Exception as problem:
             raise RuntimeError(f"Colab did not find the key {service['secret']}. Click the key icon on the left, add it with "
                                "exactly this name, and turn on Notebook access. NB00 shows how.") from problem
-    STATE["client"] = openai.OpenAI(base_url=url, api_key=key, timeout=120, max_retries=0)
+    STATE.update(choice=choice, model=service["model"],
+                 client=openai.OpenAI(base_url=url, api_key=key.strip(), timeout=120, max_retries=0))
     print("Connected to", STATE["model"])
 
 
@@ -199,7 +201,8 @@ def run_agent(question, rule, tools, max_steps=8, show=True):
             name, sent = call["function"]["name"].split("<|")[0].strip(), call["function"]["arguments"]
             try:
                 inputs = json.loads(sent or "{}")
-                result = box[name].function(**inputs) if name in box else f"ERROR: there is no tool called {name}."
+                known = {k: v for k, v in inputs.items() if name in box and k in box[name].inputs}   # extra inputs are ignored
+                result = box[name].function(**known) if name in box else f"ERROR: there is no tool called {name}."
             except Exception as error:
                 inputs, result = sent, f"ERROR: {error}"
             result = result if isinstance(result, str) else json.dumps(result, default=str)
@@ -300,6 +303,8 @@ def check_answer(answer, number=None, tolerance=0.11, words=None, mistake=None):
     clean = lambda text: re.sub(r"[*_`]", "", str(text))      # bold marks do not change an answer
     plain = clean(answer)
     near = lambda target: any(abs(n - target) <= tolerance for n in numbers_in(plain))
+    if number is None and not words and mistake is None:
+        return False                                          # nothing to compare with
     if words and clean(words).lower() not in " ".join(plain.lower().split()):
         return False
     if mistake is not None and near(mistake):
@@ -427,15 +432,21 @@ def open_challenge(name, code):
 # ----------------------------------------------------------------- a Python tool (you build it in NB03)
 def python_tool(description=None, **tables):
     """A tool that runs Python code on the tables you give it. Everything the code prints goes back to the agent."""
-    import ast, contextlib, traceback
+    import ast, contextlib, threading, traceback
     import matplotlib.pyplot as plt
     import numpy as np
     import pandas as pd
     room = {"pd": pd, "np": np, "plt": plt, **{name: table.copy() for name, table in tables.items()}}
+    one_at_a_time = threading.Lock()                                         # some frameworks call a tool twice at the same moment
 
     def run_python(code):
+        with one_at_a_time:
+            return work(code)
+
+    def work(code):
         screen = io.StringIO()
         try:
+            code = re.sub(r"^\s*```(?:python)?\s*\n|\n\s*```\s*$", "", str(code))    # some models wrap the code in a box
             lines = ast.parse(code)
             last = lines.body.pop() if lines.body and isinstance(lines.body[-1], ast.Expr) else None
             with contextlib.redirect_stdout(screen):
@@ -449,7 +460,9 @@ def python_tool(description=None, **tables):
         except Exception:
             screen.write("ERROR: " + traceback.format_exc().strip().splitlines()[-1])
         text = screen.getvalue().strip()
-        return text[:4000] if text else "The code ran but printed nothing. Use print() to see a result."
+        if len(text) > 4000:
+            text = text[:4000] + "\n(cut here: the output is too long. Print less.)"
+        return text or "The code ran but printed nothing. Use print() to see a result."
 
     about = description or ("Runs Python code and returns what it prints. pandas is pd, numpy is np, matplotlib is plt. "
                             "Tables ready to use: " + ", ".join(tables) + ".")
@@ -478,7 +491,7 @@ class Library:
     def search(self, query, k=4):
         """The k passages that share the most important words with the query."""
         scores = (self._map @ self._reader.transform([str(query)]).T).toarray().ravel()
-        best = [i for i in scores.argsort()[::-1][:k] if scores[i] > 0]
+        best = [i for i in scores.argsort()[::-1][:int(k)] if scores[i] > 0]
         if not best:
             return "No passage matches these words. Try other words."
         return "\n\n".join(f"[{self.names[i]}] {self.passages[self.names[i]]}" for i in best)
