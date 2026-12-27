@@ -150,6 +150,9 @@ def ask_model(messages, tools=None):
                 break
             print("        (no answer from the free service yet; trying one more time)")
         except (openai.RateLimitError, openai.InternalServerError, openai.APIConnectionError) as error:
+            if "per day" in str(error).lower() or "perday" in str(error).lower():      # waiting does not help here
+                raise RuntimeError(f"You have used all free calls of {STATE['choice']} for today. Choose the other model in the "
+                                   "setup cell and run it again, or continue tomorrow. Your work in this notebook is not lost.") from None
             problem = str(error)[:300]
         except openai.BadRequestError as error:                              # GenAI Studio reports its rate limit as error 400
             if "rate limit" not in str(error).lower():

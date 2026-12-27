@@ -15,7 +15,7 @@ The files that the course notebooks download: a small toolkit and the data. You 
 
 **Casey's General Stores.** Annual and quarterly reports (Forms 10-K and 10-Q) and results releases (Form 8-K), as filed with the U.S. Securities and Exchange Commission, https://www.sec.gov/edgar. The tables were built from these filings. Text was extracted from the original pages, so the layout is different. This course is not connected with Casey's.
 
-**Iowa liquor sales.** "Iowa Liquor Sales, 2025" and "Iowa Liquor Sales, 2026," Iowa Department of Revenue, Alcohol Operations Bureau, Iowa Data Hub (https://data.iowa.gov/catalog/dataset/1263). License: CC BY 4.0. Changes: two files joined, December 2025 to November 2026 kept, 18 of 23 columns kept, rows sorted by date.
+**Iowa liquor sales.** "Iowa Liquor Sales, 2025" and "Iowa Liquor Sales, 2026," Iowa Department of Revenue, Alcohol Operations Bureau, Iowa Data Hub (https://data.iowa.gov/catalog/dataset/1263). License: CC BY 4.0. Changes: two files joined, December 2025 to November 2026 kept, 13 of 23 columns kept, rows sorted by date.
 
 Some Challenge files hold changed copies of these data. They are marked as changed inside the notebooks, and must not be used as facts about a company or the State.
 
